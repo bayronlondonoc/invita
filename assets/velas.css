@@ -266,7 +266,7 @@ body {
 
 /* ---------- ¿Aceptas? ---------- */
 
-.arena { position: relative; height: 170px; margin: 14px 0 4px; touch-action: none; }
+.arena { position: relative; height: 210px; margin: 14px 0 4px; touch-action: none; }
 .arena .btn { position: absolute; margin: 0; transition: left .45s var(--rebote), top .45s var(--rebote), opacity .4s; }
 .arena:not(.lista) .btn { visibility: hidden; }
 .btn-huye.se-va { opacity: 0; }

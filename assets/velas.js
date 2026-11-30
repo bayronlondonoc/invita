@@ -47,7 +47,18 @@
   const mesBase = () => datos.fecha.slice(0, 8);             // "2026-12-"
   const fechaVela = (n) => `${mesBase()}${pad(n)}`;
   const totalVelas = () => Number(datos.fecha.slice(8, 10));
-  const disponible = (n) => hoyISO() >= fechaVela(n);
+  // Cada velita abre a la hora de apertura (por defecto 7:00 p. m.), para que la carta del día ya esté escrita.
+  const apertura = () => datos.apertura || '19:00';
+  function ahoraHHMM() {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(params.get('hoy') || '')) return '23:59';   // en pruebas, el día ya abrió
+    const b = new Date(Date.now() - 5 * 3600e3);
+    return `${pad(b.getUTCHours())}:${pad(b.getUTCMinutes())}`;
+  }
+  const disponible = (n) => fechaVela(n) < hoyISO() || (fechaVela(n) === hoyISO() && ahoraHHMM() >= apertura());
+  function hora12(hhmm) {
+    const [hh, mm] = hhmm.split(':').map(Number);
+    return `${hh % 12 || 12}:${pad(mm)} ${hh < 12 ? 'a. m.' : 'p. m.'}`;
+  }
   function fechaLarga(iso, conDia = false) {
     const [y, m, d] = iso.split('-').map(Number);
     const opciones = conDia ? { weekday: 'long', day: 'numeric', month: 'long' } : { day: 'numeric', month: 'long' };
@@ -219,9 +230,10 @@
     const actualizar = () => {
       const pendientes = velas.filter((v) => v.classList.contains('disponible')).length;
       const prendidas = estado.encendidas.length;
-      if (hoy < fechaVela(1)) estadoTxt.textContent = `La primera se prende el ${fechaLarga(fechaVela(1))}.`;
+      if (hoy < fechaVela(1)) estadoTxt.textContent = `La primera se prende el ${fechaLarga(fechaVela(1))} a las ${hora12(apertura())}`;
       else if (pendientes > 0) estadoTxt.textContent = pendientes === 1 ? 'Tienes una velita esperando. Tócala.' : `Tienes ${pendientes} velitas esperando. Tócalas.`;
       else if (prendidas >= total) estadoTxt.textContent = 'Las 19 están prendidas. Hoy es el día. 🕯️';
+      else if (hoy <= datos.fecha && !disponible(Number(hoy.slice(8, 10)))) estadoTxt.textContent = `Llevas ${prendidas}. La de hoy se prende a las ${hora12(apertura())}`;
       else estadoTxt.textContent = `Llevas ${prendidas}. Mañana te espera otra.`;
     };
 
@@ -258,7 +270,7 @@
       v.addEventListener('contextmenu', (e) => e.preventDefault());
       v.addEventListener('click', () => {
         if (v.classList.contains('encendida')) nota(n);
-        else if (v.classList.contains('bloqueada')) aviso(`Esta se prende el ${fechaLarga(fechaVela(n))}. 🔒`);
+        else if (v.classList.contains('bloqueada')) aviso(fechaVela(n) === hoy ? `Esta se prende hoy a las ${hora12(apertura())} 🔒` : `Esta se prende el ${fechaLarga(fechaVela(n))}. 🔒`);
       });
       v.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && v.classList.contains('disponible')) { e.preventDefault(); encender(); } });
       velas.push(v);
@@ -326,10 +338,11 @@
   function linkLimpio() { return `${location.origin}${location.pathname}${location.hash}`; }
 
   function recordatorio(total, hoy) {
-    const primero = hoy > fechaVela(1) ? hoy : fechaVela(1);
+    const manana = (iso) => { const [y, m, d] = iso.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + 1)); return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`; };
+    const primero = hoy < fechaVela(1) ? fechaVela(1) : (ahoraHHMM() < apertura() ? hoy : manana(hoy));
     const restantes = total - Number(primero.slice(8, 10)) + 1;
     if (restantes <= 0 || hoy > datos.fecha) return null;
-    const hora = h('input', { type: 'time', value: '08:00', class: 'hora', 'aria-label': 'Hora del recordatorio' });
+    const hora = h('input', { type: 'time', value: apertura(), class: 'hora', 'aria-label': 'Hora del recordatorio' });
     const marca = (hhmm, sumarMin = 0) => {
       const [y, m, d] = primero.split('-').map(Number);
       const [hh, mm] = hhmm.split(':').map(Number);
@@ -341,7 +354,7 @@
     const actualizarGoogle = () => {
       const p = new URLSearchParams({
         action: 'TEMPLATE', text: titulo, details: detalle, ctz: ZONA,
-        dates: `${marca(hora.value || '08:00')}/${marca(hora.value || '08:00', 10)}`,
+        dates: `${marca(hora.value || apertura())}/${marca(hora.value || apertura(), 10)}`,
         recur: `RRULE:FREQ=DAILY;COUNT=${restantes}`,
       });
       google.href = `https://calendar.google.com/calendar/render?${p}`;
@@ -355,7 +368,7 @@
         'BEGIN:VTIMEZONE', `TZID:${ZONA}`, 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:-0500', 'TZOFFSETTO:-0500', 'TZNAME:-05', 'END:STANDARD', 'END:VTIMEZONE',
         'BEGIN:VEVENT', `UID:${slug}-velitas@invita`,
         `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`,
-        `DTSTART;TZID=${ZONA}:${marca(hora.value || '08:00')}`, `DTEND;TZID=${ZONA}:${marca(hora.value || '08:00', 10)}`,
+        `DTSTART;TZID=${ZONA}:${marca(hora.value || apertura())}`, `DTEND;TZID=${ZONA}:${marca(hora.value || apertura(), 10)}`,
         `RRULE:FREQ=DAILY;COUNT=${restantes}`, `SUMMARY:${titulo}`,
         `DESCRIPTION:${detalle.replace(/([,;])/g, '\\$1')}`, `URL:${linkLimpio()}`,
         'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${titulo}`, 'TRIGGER:PT0M', 'END:VALARM',
@@ -369,7 +382,7 @@
     return h('section', { class: 'bloque revelar' },
       h('p', { class: 'eyebrow', text: 'Para que no se te olvide' }),
       h('h2', { class: 'titulo titulo--chico', text: '¿Te aviso cada día?' }),
-      h('p', { class: 'texto', text: 'Escoge la hora y agrégalo a tu calendario. Te llega un aviso diario hasta el 19.' }),
+      h('p', { class: 'texto', text: `Cada velita se prende a las ${hora12(apertura())} Agrégalo a tu calendario y te llega un aviso diario hasta el 19.` }),
       h('label', { class: 'hora-etiqueta' }, 'Avísame a las ', hora),
       h('div', { class: 'acciones' }, google, apple));
   }
@@ -416,16 +429,30 @@
       intentos += 1;
       frase.textContent = frases[Math.min(intentos, frases.length) - 1];
       if (intentos >= frases.length) { no.classList.add('se-va'); setTimeout(() => no.remove(), 400); return; }
-      const W = arena.clientWidth - no.offsetWidth;
-      const H = arena.clientHeight - no.offsetHeight;
+      // Siempre se mueve: escoge, entre varios puntos libres, el más lejos del dedo y de donde estaba.
+      const ra = arena.getBoundingClientRect();
+      const toque = e?.changedTouches?.[0] || e;
+      const w = no.offsetWidth;
+      const alto = no.offsetHeight;
+      const desde = toque && 'clientX' in toque
+        ? { x: toque.clientX - ra.left, y: toque.clientY - ra.top }
+        : { x: no.offsetLeft + w / 2, y: no.offsetTop + alto / 2 };
+      const W = Math.max(0, arena.clientWidth - w);
+      const H = Math.max(0, arena.clientHeight - alto);
       const r = { l: si.offsetLeft - 16, r: si.offsetLeft + si.offsetWidth + 16, t: si.offsetTop - 16, b: si.offsetTop + si.offsetHeight + 16 };
-      for (let k = 0; k < 60; k++) {
-        const x = Math.random() * W;
-        const y = Math.random() * H;
-        if (!(x < r.r && x + no.offsetWidth > r.l && y < r.b && y + no.offsetHeight > r.t) && Math.hypot(x - no.offsetLeft, y - no.offsetTop) > 70) {
-          no.style.left = `${x}px`; no.style.top = `${y}px`; return;
-        }
+      const candidatos = [[0, 0], [W, 0], [0, H], [W, H], [W / 2, 0], [W / 2, H]];
+      for (let k = 0; k < 40; k++) candidatos.push([Math.random() * W, Math.random() * H]);
+      let mejor = null;
+      let puntaje = -Infinity;
+      for (const [x, y] of candidatos) {
+        if (x < r.r && x + w > r.l && y < r.b && y + alto > r.t) continue;
+        const dToque = Math.hypot(x + w / 2 - desde.x, y + alto / 2 - desde.y);
+        const dAntes = Math.hypot(x - no.offsetLeft, y - no.offsetTop);
+        if (dAntes < 60) continue;
+        const p = Math.min(dToque, 220) + dAntes * 0.3;
+        if (p > puntaje) { puntaje = p; mejor = [x, y]; }
       }
+      if (mejor) { no.style.left = `${mejor[0]}px`; no.style.top = `${mejor[1]}px`; }
     };
     no.addEventListener('touchstart', huir, { passive: false });
     no.addEventListener('pointerdown', huir);
