@@ -70,3 +70,11 @@ Experiencia aparte de las invitaciones: bosque que despierta con la voz, orquíd
 - **Imprimible:** `node scripts/imprimir.mjs <nombre>` → `privado/<nombre>/imprimible.pdf` (carta: tarjeta con QR + 5 vales). A color, en opalina de 240 g.
 - **Probar:** `node scripts/probar-florece.mjs <nombre> [carpeta-capturas] [ancho alto]` recorre todo con micrófono simulado. Para probar a mano sin esperas, agrega `?rapido` antes del `#`.
 - Las canciones se enlazan a YouTube con crédito al artista; nunca se incrusta el audio.
+
+## 19 velas (invitación sorpresa por días)
+
+Sobre de terciopelo con cinta que se jala, una velita por día hasta la fecha (cada una con una nota), recordatorio diario en Google Calendar / calendario del iPhone, el plan del día y "¿Aceptas?". Vive en `v/<nombre>/` con `assets/velas.js` + `assets/velas.css`.
+
+- Contenido privado en `privado/velas-<nombre>/contenido.json` (`para`, `de`, `whatsapp`, `fecha`, `llegada`, `notas` = una por día del 1 a la fecha, `plan`, `vestuario`, `carta`). Cifrar con `node scripts/cifrar-velas.mjs <nombre>`; la clave se reutiliza y va solo en el `#` del link (`privado/velas-<nombre>/link.txt`).
+- Las notas nunca revelan el destino; se despista con lo navideño (velitas de diciembre).
+- Para probar otro día: `?hoy=AAAA-MM-DD` antes del `#`.
