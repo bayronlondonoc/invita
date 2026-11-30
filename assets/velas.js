@@ -128,7 +128,7 @@
       escena.remove();
       estado.abierto = true;
       guardar();
-      pagina(true);
+      cartaInicial();
     };
     caja.addEventListener('pointerdown', (e) => {
       if (abierto) return;
@@ -220,7 +220,7 @@
       const pendientes = velas.filter((v) => v.classList.contains('disponible')).length;
       const prendidas = estado.encendidas.length;
       if (hoy < fechaVela(1)) estadoTxt.textContent = `La primera se prende el ${fechaLarga(fechaVela(1))}.`;
-      else if (pendientes > 0) estadoTxt.textContent = pendientes === 1 ? 'Tienes una velita esperando. Mantén el dedo en la mecha.' : `Tienes ${pendientes} velitas esperando. Mantén el dedo en la mecha.`;
+      else if (pendientes > 0) estadoTxt.textContent = pendientes === 1 ? 'Tienes una velita esperando. Tócala.' : `Tienes ${pendientes} velitas esperando. Tócalas.`;
       else if (prendidas >= total) estadoTxt.textContent = 'Las 19 están prendidas. Hoy es el día. 🕯️';
       else estadoTxt.textContent = `Llevas ${prendidas}. Mañana te espera otra.`;
     };
@@ -253,9 +253,8 @@
         if (!v.classList.contains('disponible')) return;
         e.preventDefault();
         v.classList.add('prendiendo');
-        timer = setTimeout(encender, CARGA_MS);
+        if (!timer) timer = setTimeout(encender, CARGA_MS);   // basta un toque: la llama crece sola
       });
-      ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => v.addEventListener(ev, () => { if (timer) cancelar(); }));
       v.addEventListener('contextmenu', (e) => e.preventDefault());
       v.addEventListener('click', () => {
         if (v.classList.contains('encendida')) nota(n);
@@ -269,8 +268,36 @@
     return h('section', { class: 'bloque bloque--velas revelar' },
       h('p', { class: 'eyebrow', text: 'Diciembre' }),
       h('h2', { class: 'titulo', text: datos.titulo }),
-      h('p', { class: 'texto', text: 'Cada día se prende una. Mantén el dedo en la mecha hasta que encienda.' }),
+      h('p', { class: 'texto', text: 'Cada día se prende una y trae una carta. Toca la velita de hoy.' }),
       grid, estadoTxt);
+  }
+
+  // Carta del día (si ya la escribió) con la pista como posdata; si no, solo la pista.
+  function cuerpoCarta(carta, pista) {
+    if (!carta) return [h('p', { class: 'nota__texto', text: pista })];
+    return [
+      h('div', { class: 'nota__carta' }, carta.split(/\n\s*\n/).map((p) => h('p', { text: p.trim() }))),
+      h('p', { class: 'nota__firma', text: `— ${datos.de}` }),
+      pista && h('p', { class: 'nota__pista' }, h('span', { text: 'Pista del día' }), pista),
+    ];
+  }
+
+  function cartaInicial() {
+    const seguir = h('button', { class: 'btn', type: 'button', text: 'Ver mis 19 velitas 🕯️' });
+    const escena = h('section', { class: 'carta-escena' },
+      h('article', { class: 'nota nota--grande' },
+        h('p', { class: 'eyebrow', text: `Para ${datos.para}` }),
+        h('div', { class: 'nota__carta' }, (datos.carta || '').split(/\n\s*\n/).map((p) => h('p', { text: p.trim() }))),
+        h('p', { class: 'nota__firma', text: `— ${datos.de}` }),
+        seguir));
+    app.append(escena);
+    requestAnimationFrame(() => requestAnimationFrame(() => escena.classList.add('visible')));
+    seguir.addEventListener('click', async () => {
+      escena.classList.remove('visible');
+      await esperar(500);
+      escena.remove();
+      pagina(true);
+    });
   }
 
   function nota(n) {
@@ -279,7 +306,7 @@
       h('article', { class: 'nota' },
         h('span', { class: 'llama llama--nota', 'aria-hidden': 'true' }),
         h('p', { class: 'eyebrow', text: `Velita ${n} · ${fechaLarga(fechaVela(n))}` }),
-        h('p', { class: 'nota__texto', text: datos.notas[n - 1] }),
+        ...cuerpoCarta(datos.cartas?.[n - 1], datos.notas[n - 1]),
         h('button', { class: 'btn btn-claro', type: 'button', text: 'Cerrar', onclick: cerrar })));
     document.body.append(capa);
     requestAnimationFrame(() => requestAnimationFrame(() => capa.classList.add('visible')));
