@@ -305,3 +305,14 @@ body {
 .nota__pista span { display: block; margin-bottom: 4px; font: 400 .7rem/1 var(--f-sans); font-style: normal; letter-spacing: .24em; text-transform: uppercase; color: var(--vino); }
 .nota--grande .btn { margin-top: 6px; }
 .nota__manuscrito { display: block; width: 100%; margin: 6px 0 12px; border-radius: 4px; box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .55); }
+
+/* Carta a oscuras que se ilumina con el dedo */
+.revelable { position: relative; margin: 6px 0 10px; border-radius: 4px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.revelable .nota__manuscrito { margin: 0; box-shadow: none; }
+.revelable__sombra { position: absolute; inset: 0; width: 100%; height: 100%; cursor: none; transition: opacity 1.1s ease; }
+.revelable.iluminada .revelable__sombra { opacity: 0; }
+.revelable__luz { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .25s; }
+.revelable__luz .llama { position: absolute; left: -9px; top: -52px; width: 18px; height: 30px; }
+.revelable.alumbrando .revelable__luz { opacity: 1; }
+.revelable__pista { margin: 0 0 4px; font: italic 500 1.1rem/1.4 var(--f-serif); color: var(--vino); }
+.revelable__todo { margin: 0 0 10px; padding: 6px; background: none; border: 0; color: #7A5A50; font: 400 .85rem var(--f-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

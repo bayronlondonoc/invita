@@ -285,17 +285,108 @@
   }
 
   // Carta del día (si ya la escribió) con la pista como posdata; si no, solo la pista.
-  function cuerpoCarta(carta, pista) {
+  // La carta llega a oscuras: ella la ilumina pasando "su velita" (el dedo) por encima.
+  function revelable(nodo, n) {
+    if ((estado.leidas || []).includes(n) || reducido()) return [nodo];
+    const lienzo = h('canvas', { class: 'revelable__sombra', 'aria-hidden': 'true' });
+    const luz = h('span', { class: 'revelable__luz', 'aria-hidden': 'true' }, h('span', { class: 'llama' }));
+    const caja = h('div', { class: 'revelable' }, nodo, lienzo, luz);
+    const pista = h('p', { class: 'revelable__pista', text: 'Pasa tu velita por encima para leerla 🕯️' });
+    const todo = h('button', { class: 'revelable__todo', type: 'button', text: 'Encenderla toda' });
+    const ctx = lienzo.getContext('2d');
+    const N = 14;
+    const celdas = new Set();
+    let w = 0;
+    let alto = 0;
+    let listo = false;
+    let ultimo = null;
+
+    const preparar = () => {
+      w = caja.clientWidth;
+      alto = caja.clientHeight;
+      if (!w || !alto) return false;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      lienzo.width = Math.round(w * dpr);
+      lienzo.height = Math.round(alto * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const g = ctx.createRadialGradient(w / 2, alto / 2, 10, w / 2, alto / 2, Math.max(w, alto));
+      g.addColorStop(0, 'rgba(46, 12, 20, .94)');
+      g.addColorStop(1, 'rgba(20, 8, 11, .985)');
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, alto);
+      return true;
+    };
+    const terminar = () => {
+      if (listo) return;
+      listo = true;
+      caja.classList.add('iluminada');
+      pista.textContent = 'Ya la puedes leer toda. 💛';
+      todo.hidden = true;
+      estado.leidas = [...new Set([...(estado.leidas || []), n])];
+      guardar();
+      setTimeout(() => { lienzo.remove(); luz.remove(); }, 1200);
+    };
+    const iluminar = (x, y) => {
+      const r = Math.max(46, w * 0.15);
+      ctx.globalCompositeOperation = 'destination-out';
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(0,0,0,1)');
+      g.addColorStop(0.55, 'rgba(0,0,0,.85)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) {
+          if (Math.hypot((i + 0.5) * (w / N) - x, (j + 0.5) * (alto / N) - y) < r * 0.75) celdas.add(i * N + j);
+        }
+      }
+      if (celdas.size / (N * N) > 0.55) terminar();
+    };
+    const punto = (e) => { const b = caja.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+    const mover = (p) => {
+      luz.style.left = `${p.x}px`;
+      luz.style.top = `${p.y}px`;
+      if (ultimo) {
+        const d = Math.hypot(p.x - ultimo.x, p.y - ultimo.y);
+        for (let t = 12; t < d; t += 12) iluminar(ultimo.x + ((p.x - ultimo.x) * t) / d, ultimo.y + ((p.y - ultimo.y) * t) / d);
+      }
+      iluminar(p.x, p.y);
+      ultimo = p;
+    };
+    lienzo.addEventListener('pointerdown', (e) => {
+      if (listo) return;
+      e.preventDefault();
+      lienzo.setPointerCapture(e.pointerId);
+      caja.classList.add('alumbrando');
+      ultimo = null;
+      mover(punto(e));
+    });
+    lienzo.addEventListener('pointermove', (e) => {
+      if (listo) return;
+      if (e.pointerType === 'mouse' || caja.classList.contains('alumbrando')) {
+        if (e.pointerType === 'mouse') caja.classList.add('alumbrando');
+        mover(punto(e));
+      }
+    });
+    const soltar = () => { caja.classList.remove('alumbrando'); ultimo = null; };
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => lienzo.addEventListener(ev, soltar));
+    todo.addEventListener('click', terminar);
+    const ro = new ResizeObserver(() => { if (preparar()) ro.disconnect(); });
+    ro.observe(caja);
+    return [caja, pista, todo];
+  }
+
+  // Carta del día (texto o foto de la carta a mano) con la pista como posdata; si no hay carta, solo la pista.
+  function cuerpoCarta(carta, pista, n) {
     if (!carta) return [h('p', { class: 'nota__texto', text: pista })];
-    if (typeof carta === 'object' && carta.imagen) {
-      return [
-        h('img', { class: 'nota__manuscrito', src: carta.imagen, alt: carta.texto || 'Carta escrita a mano' }),
-        h('p', { class: 'nota__firma', text: `— ${datos.de}` }),
-        pista && h('p', { class: 'nota__pista' }, h('span', { text: 'Pista del día' }), pista),
-      ];
-    }
+    const contenido = typeof carta === 'object' && carta.imagen
+      ? h('img', { class: 'nota__manuscrito', src: carta.imagen, alt: carta.texto || 'Carta escrita a mano' })
+      : h('div', { class: 'nota__carta' }, carta.split(/\n\s*\n/).map((p) => h('p', { text: p.trim() })));
     return [
-      h('div', { class: 'nota__carta' }, carta.split(/\n\s*\n/).map((p) => h('p', { text: p.trim() }))),
+      ...revelable(contenido, n),
       h('p', { class: 'nota__firma', text: `— ${datos.de}` }),
       pista && h('p', { class: 'nota__pista' }, h('span', { text: 'Pista del día' }), pista),
     ];
@@ -325,7 +416,7 @@
       h('article', { class: 'nota' },
         h('span', { class: 'llama llama--nota', 'aria-hidden': 'true' }),
         h('p', { class: 'eyebrow', text: `Velita ${n} · ${fechaLarga(fechaVela(n))}` }),
-        ...cuerpoCarta(datos.cartas?.[n - 1], datos.notas[n - 1]),
+        ...cuerpoCarta(datos.cartas?.[n - 1], datos.notas[n - 1], n),
         h('button', { class: 'btn btn-claro', type: 'button', text: 'Cerrar', onclick: cerrar })));
     document.body.append(capa);
     requestAnimationFrame(() => requestAnimationFrame(() => capa.classList.add('visible')));
