@@ -304,3 +304,4 @@ body {
 .nota__pista { margin: 0 0 18px; padding-top: 14px; border-top: 1px solid rgba(122, 31, 43, .25); font: italic 500 1.15rem/1.4 var(--f-serif); color: #5A2A30; }
 .nota__pista span { display: block; margin-bottom: 4px; font: 400 .7rem/1 var(--f-sans); font-style: normal; letter-spacing: .24em; text-transform: uppercase; color: var(--vino); }
 .nota--grande .btn { margin-top: 6px; }
+.nota__manuscrito { display: block; width: 100%; margin: 6px 0 12px; border-radius: 4px; box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .55); }

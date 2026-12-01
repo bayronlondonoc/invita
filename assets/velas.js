@@ -287,6 +287,13 @@
   // Carta del día (si ya la escribió) con la pista como posdata; si no, solo la pista.
   function cuerpoCarta(carta, pista) {
     if (!carta) return [h('p', { class: 'nota__texto', text: pista })];
+    if (typeof carta === 'object' && carta.imagen) {
+      return [
+        h('img', { class: 'nota__manuscrito', src: carta.imagen, alt: carta.texto || 'Carta escrita a mano' }),
+        h('p', { class: 'nota__firma', text: `— ${datos.de}` }),
+        pista && h('p', { class: 'nota__pista' }, h('span', { text: 'Pista del día' }), pista),
+      ];
+    }
     return [
       h('div', { class: 'nota__carta' }, carta.split(/\n\s*\n/).map((p) => h('p', { text: p.trim() }))),
       h('p', { class: 'nota__firma', text: `— ${datos.de}` }),

@@ -40,6 +40,14 @@ let clave;
 if (await existe(archivoClave)) clave = Buffer.from((await readFile(archivoClave, 'utf8')).trim(), 'base64url');
 else { clave = randomBytes(16); await writeFile(archivoClave, `${clave.toString('base64url')}\n`); }
 
+// Las cartas escritas a mano van como foto: "imagen" se incrusta como data URL antes de cifrar.
+for (const carta of contenido.cartas || []) {
+  if (carta && typeof carta === 'object' && carta.imagen && !carta.imagen.startsWith('data:')) {
+    const bytes = await readFile(path.join(privado, carta.imagen));
+    carta.imagen = `data:image/jpeg;base64,${bytes.toString('base64')}`;
+  }
+}
+
 const iv = randomBytes(12);
 const c = createCipheriv('aes-128-gcm', clave, iv);
 const cifrado = Buffer.concat([iv, c.update(Buffer.from(JSON.stringify(contenido))), c.final(), c.getAuthTag()]);
