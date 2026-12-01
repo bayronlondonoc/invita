@@ -54,7 +54,9 @@
     const b = new Date(Date.now() - 5 * 3600e3);
     return `${pad(b.getUTCHours())}:${pad(b.getUTCMinutes())}`;
   }
-  const disponible = (n) => fechaVela(n) < hoyISO() || (fechaVela(n) === hoyISO() && ahoraHHMM() >= apertura());
+  // "habilitadas": velitas que Bayron abrió antes de tiempo (sin esperar la hora ni el día).
+  const disponible = (n) => (datos.habilitadas || []).includes(n)
+    || fechaVela(n) < hoyISO() || (fechaVela(n) === hoyISO() && ahoraHHMM() >= apertura());
   function hora12(hhmm) {
     const [hh, mm] = hhmm.split(':').map(Number);
     return `${hh % 12 || 12}:${pad(mm)} ${hh < 12 ? 'a. m.' : 'p. m.'}`;
